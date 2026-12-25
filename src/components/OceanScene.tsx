@@ -1,23 +1,40 @@
 
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
-import type { Mesh } from 'three'
+import { Mesh, PlaneGeometry, ShaderMaterial } from 'three'
 
-function FloatingObject() {
+function OceanSurface() {
   const meshRef = useRef<Mesh>(null!)
+  const startTime = useRef(0)
 
-  useFrame((state, delta) => {
-    meshRef.current.rotation.y += delta * 0.5
-    meshRef.current.rotation.x += delta * 0.2
+  useFrame((state) => {
+    if (!startTime.current) startTime.current = state.clock.getElapsedTime()
+    const t = state.clock.getElapsedTime() - startTime.current
+    meshRef.current.material.uniforms.uTime = t
   })
 
   return (
     <mesh ref={meshRef}>
-      <icosahedronGeometry args={[1, 1]} />
-      <meshStandardMaterial
-        color="#40DDE0"
-        roughness={0.3}
-        metalness={0.4}
+      <planeGeometry args={[500, 500]} />
+      <shaderMaterial
+        vertexShader={`
+          varying vec2 vU;
+          void main() {
+            vU = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `}
+        fragmentShader={`
+          precision mediump float;
+          uniform float uTime;
+          varying vec2 vU;
+          void main() {
+            float wave = sin(vU.x * 20.0 + uTime) * 0.02;
+            vec3 base = mix(vec3(0.0, 0.1, 0.3), vec3(0.0, 0.5, 0.7), vU.y);
+            gl_FragColor = vec4(base + wave, 0.8);
+          }
+        `}
+        uniforms={{ uTime: 0 }}
       />
     </mesh>
   )
@@ -31,7 +48,7 @@ export default function OceanScene() {
       <ambientLight intensity={1} />
       <directionalLight position={[3, 3, 3]} intensity={2} />
 
-      <FloatingObject />
+      <OceanSurface />
     </Canvas>
   )
 }
